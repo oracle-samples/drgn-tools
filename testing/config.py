@@ -346,10 +346,12 @@ APPSTREAM_PYTHONS = {
 # Some UEK versions use a newer compiler version than the system.
 # fmt: off
 KERNEL_TOOLSETS = {
+    KernelCategory(OLVersion.OL10, KernelKind.UEKNEXT, Architecture.X86_64): "gcc-toolset-16",
+    KernelCategory(OLVersion.OL10, KernelKind.UEKNEXT, Architecture.AARCH64): "gcc-toolset-16",
     KernelCategory(OLVersion.OL9, KernelKind.UEK8, Architecture.X86_64): "gcc-toolset-14",
-    KernelCategory(OLVersion.OL9, KernelKind.UEKNEXT, Architecture.X86_64): "gcc-toolset-14",
+    KernelCategory(OLVersion.OL9, KernelKind.UEKNEXT, Architecture.X86_64): "gcc-toolset-16",
     KernelCategory(OLVersion.OL9, KernelKind.UEK8, Architecture.AARCH64): "gcc-toolset-14",
-    KernelCategory(OLVersion.OL9, KernelKind.UEKNEXT, Architecture.AARCH64): "gcc-toolset-14",
+    KernelCategory(OLVersion.OL9, KernelKind.UEKNEXT, Architecture.AARCH64): "gcc-toolset-16",
     KernelCategory(OLVersion.OL8, KernelKind.UEK7, Architecture.X86_64): "gcc-toolset-11",
     KernelCategory(OLVersion.OL8, KernelKind.UEK7, Architecture.AARCH64): "gcc-toolset-11",
 }
