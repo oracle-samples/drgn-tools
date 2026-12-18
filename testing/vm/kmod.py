@@ -56,7 +56,16 @@ def ensure_kmod(
 
     # Source the toolset necessary to build a kmod
     toolset = KERNEL_TOOLSETS.get(kernel.category)
-    if toolset:
+    if toolset and kernel.category.ol_ver.value >= 10:
+        # Starting in OL10, the source script is moved, and we need to do a bit
+        # more work to construct its path.
+        prefix = "gcc-toolset-"
+        assert toolset.startswith(prefix)
+        toolset = toolset[len(prefix) :]
+        command_parts.append(
+            f"source /usr/lib/gcc-toolset/{toolset}-env.source"
+        )
+    elif toolset:
         command_parts.append(f"source /opt/rh/{toolset}/enable")
 
     make = (
