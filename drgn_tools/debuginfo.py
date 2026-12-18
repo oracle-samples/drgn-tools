@@ -442,6 +442,29 @@ def _find_vmcore_path_from_stack() -> Optional[str]:
     return None
 
 
+def make_ctf_primary_finder(prog: Program) -> None:
+    """
+    Make CTF's type & object finders the primary ones for a program.
+
+    When CTF is loaded, but DWARF is loaded for an out-of-tree module, the
+    ordering of the type finders matters. We have observed an issue where the
+    DWARF finder returns an incomplete type, even though CTF has the complete
+    definition. To avoid this, reorder the type finders whenever we've loaded
+    CTF.
+
+    We haven't observed a similar issue with object finding. And our drgn CTF
+    implementation currently has a bug: when a symbol is not found, CTF returns
+    an error that results in drgn terminating the lookup early, rather than
+    trying subsequent object finders. So placing the CTF finder first would
+    actually cause problems with out-of-tree DWARF (or even the built-in linux
+    object finder). So this function only changes type finders, not object
+    finders.
+    """
+    tfs = prog.enabled_type_finders()
+    tfs.remove("ctf")
+    prog.set_enabled_type_finders(["ctf", *tfs])
+
+
 class OracleDebuginfo:
     """
     Implements Oracle Linux debuginfo finding logic
@@ -747,6 +770,7 @@ class OracleDebuginfo:
                         self.prog.cache["ctf_file"] = path
                         ctf_loaded = True
                         module.debug_file_status = ModuleFileStatus.DONT_NEED
+                        make_ctf_primary_finder(self.prog)
                         log.info("ctf: loaded %s", path)
                         break
                     else:
