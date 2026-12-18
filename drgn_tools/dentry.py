@@ -10,6 +10,7 @@ from typing import Iterator
 from typing import Optional
 
 import drgn
+from drgn import NULL
 from drgn import Object
 from drgn import Program
 from drgn.helpers.common.format import escape_ascii_string
@@ -26,6 +27,47 @@ from drgn_tools.util import kernel_version
 
 
 MNT_INTERNAL = 0x4000
+
+
+def for_each_alias(inode: Object) -> Iterator[Object]:
+    """
+    Yield each dentry that names an inode.
+    Same as the kernel macro of the same name.
+    """
+    prog = inode.prog_
+    dentry_type = prog.type("struct dentry")
+    # Since v7.1 commit 2420067cecacb ("struct dentry: make ->d_u anonymous"),
+    # d_u no longer exists and the union is anonymous.
+    if dentry_type.has_member("d_alias"):
+        field = "d_alias"
+    else:
+        field = "d_u.d_alias"
+    return hlist_for_each_entry(
+        dentry_type, inode.i_dentry.address_of_(), field
+    )
+
+
+def d_find_any_alias(inode: Object) -> Object:
+    """
+    Return any dentry naming an inode -- we return the first, but it's not
+    guaranteed. Similar to the kernel function of the same name.
+    """
+    for dentry in for_each_alias(inode):
+        return dentry
+    return NULL(inode.prog_, "struct dentry *")
+
+
+def inode_any_path(inode: Object) -> Optional[bytes]:
+    """
+    Return any path for an inode from the root.
+    This differs from drgn's inode_path() which does so only from the filesystem
+    mount point. Return None for anonymous or unlinked inodes.
+    """
+    dentry = d_find_any_alias(inode)
+    if dentry:
+        return d_path(dentry)
+    else:
+        return None
 
 
 def dentry_for_each_child(dentry: Object) -> Iterator[Object]:

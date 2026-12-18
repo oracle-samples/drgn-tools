@@ -11,20 +11,17 @@ from typing import Union
 
 import drgn
 from drgn import cast
-from drgn import container_of
 from drgn import Object
 from drgn import Program
-from drgn.helpers.linux import d_path
-from drgn.helpers.linux.list import hlist_empty
 from drgn.helpers.linux.list import hlist_for_each_entry
 from drgn.helpers.linux.list import list_for_each_entry
 from drgn.helpers.linux.radixtree import radix_tree_for_each
 from drgn.helpers.linux.xarray import xa_for_each
 
 from drgn_tools.corelens import CorelensModule
+from drgn_tools.dentry import inode_any_path
 from drgn_tools.table import print_table
 from drgn_tools.util import human_bytes
-from drgn_tools.util import type_has_member
 
 
 def for_each_inode_page_in_pagecache(
@@ -121,7 +118,6 @@ def filecache_dump(
         nrpages_size = human_bytes(int(nrpages * page_size))
 
         fs_type = __fst_name_by_inode(f[1])
-        file_path = ""
         file_path = __path_by_inode(f[1])
         output_table.append([str(nrpages), nrpages_size, fs_type, file_path])
 
@@ -261,19 +257,9 @@ def __fst_name_by_inode(inode: Object) -> str:
 
 def __path_by_inode(inode: Object) -> str:
     """Get the filepath"""
-    hlist_head = inode.i_dentry
-    if hlist_empty(hlist_head.address_of_()):
-        return "[NO DENTRY]"
-    # Since v7.1 commit 2420067cecacb ("struct dentry: make ->d_u anonymous"),
-    # d_u no longer exists and the union is anonymous.
-    if type_has_member(inode.prog_, "struct dentry", "d_u"):
-        member = "d_u.d_alias"
-    else:
-        member = "d_alias"
     try:
-        hlist_node = hlist_head.first
-        dentry = container_of(hlist_node, "struct dentry", member)
-        return d_path(dentry).decode()
+        path = inode_any_path(inode)
+        return path.decode() if path else "[NO DENTRY]"
     except drgn.FaultError:
         return "[ERROR]"
 

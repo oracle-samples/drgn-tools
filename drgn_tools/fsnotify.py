@@ -30,10 +30,10 @@ from drgn.helpers.linux.wait import waitqueue_for_each_entry
 
 from drgn_tools.bt import bt
 from drgn_tools.corelens import CorelensModule
+from drgn_tools.dentry import inode_any_path
 from drgn_tools.dentry import sb_first_mount_point
 from drgn_tools.task import is_group_leader
 from drgn_tools.task import task_lastrun2now
-from drgn_tools.util import type_has_member
 
 FSNOTIFY_FLAGS = {
     # Prefixed by "FS_" in the code: include/linux/fsnotify_backend.h
@@ -189,22 +189,10 @@ def fsnotify_summarize_object(kind: str, obj: Object) -> str:
     :returns: a string representation for printing to a user
     """
     if kind == "inode":
-        # Arbitrarily choose the first dentry for this inode, and further use
-        # the first mount point all the way up the tree. We just want something
-        # useful, not exhaustive.
-        # 946e51f2bf37f ("move d_rcu from overlapping d_child to overlapping d_alias")
-        field = (
-            "d_alias"
-            if type_has_member(obj.prog_, "struct dentry", "d_alias")
-            else "d_u.d_alias"
+        path_bytes = inode_any_path(obj)
+        return (
+            escape_ascii_string(path_bytes) if path_bytes else "(ANON INODE)"
         )
-        dentry = hlist_first_entry_or_null(
-            "struct dentry", obj.i_dentry.address_of_(), field
-        )
-        if dentry:
-            return escape_ascii_string(d_path(dentry))
-        else:
-            return "(ANON INODE)"
     elif kind == "vfsmount":
         fstype = obj.mnt.mnt_sb.s_type.name.string_().decode()
         path = escape_ascii_string(d_path(obj.mnt_mountpoint))

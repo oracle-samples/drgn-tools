@@ -11,22 +11,21 @@ import argparse
 from typing import Iterator
 
 from drgn import cast
-from drgn import container_of
 from drgn import FaultError
 from drgn import Object
 from drgn import Program
 from drgn.helpers.common.format import decode_enum_type_flags
+from drgn.helpers.common.format import escape_ascii_string
 from drgn.helpers.linux import cgroup_path
 from drgn.helpers.linux import css_for_each_descendant_pre
-from drgn.helpers.linux import d_path
 from drgn.helpers.linux import find_slab_cache
 from drgn.helpers.linux import for_each_page
-from drgn.helpers.linux import inode_path
 from drgn.helpers.linux import kernfs_path
 from drgn.helpers.linux import PageSlab
 from drgn.helpers.linux import slab_cache_for_each_allocated_object
 
 from drgn_tools.corelens import CorelensModule
+from drgn_tools.dentry import inode_any_path
 
 
 _KERNFS_TYPE_MASK = 0xF
@@ -233,13 +232,10 @@ def dump_page_cache_pages_pinning_cgroups(
                 found_count = found_count + 1
                 cgrp = cgroup_subsys_state.cgroup
                 address_space = page.mapping
-                inode = address_space.host
-                if inode_path(inode) is None:
+                path_bytes = inode_any_path(address_space.host)
+                if not path_bytes:
                     continue
-                dentry = container_of(
-                    inode.i_dentry.first, "struct dentry", "d_u.d_alias"
-                )
-                path = d_path(dentry).decode()
+                path = escape_ascii_string(path_bytes)
                 cgroup_state = decode_css_flags(cgrp.self.address_of_())
                 print(
                     f"page: 0x{page.value_():x} cgroup: {cgroup_path(cgrp).decode()} state: {cgroup_state} path: {path}"
